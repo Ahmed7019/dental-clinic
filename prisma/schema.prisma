@@ -1,0 +1,134 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  DENTIST
+  RECEPTIONIST
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  INSURANCE
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(RECEPTIONIST)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  appointments Appointment[]
+}
+
+model Patient {
+  id             String   @id @default(uuid())
+  firstName      String
+  lastName       String
+  dateOfBirth    DateTime
+  phone          String
+  email          String?
+  address        String?
+  medicalHistory String?  // simplified for now, as text or JSON
+  allergies      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  isDeleted      Boolean  @default(false)
+
+  appointments Appointment[]
+  treatments   Treatment[]
+  invoices     Invoice[]
+}
+
+model Appointment {
+  id        String            @id @default(uuid())
+  dateTime  DateTime
+  status    AppointmentStatus @default(SCHEDULED)
+  notes     String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  dentistId String
+  dentist   User   @relation(fields: [dentistId], references: [id])
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id])
+
+  treatments Treatment[]
+  invoice    Invoice?
+}
+
+model Treatment {
+  id            String   @id @default(uuid())
+  description   String
+  diagnosis     String?
+  procedureType String
+  cost          Decimal  @db.Decimal(10, 2)
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id])
+  
+  prescriptions Prescription[]
+}
+
+model Invoice {
+  id                 String   @id @default(uuid())
+  totalAmount        Decimal  @db.Decimal(10, 2)
+  outstandingBalance Decimal  @db.Decimal(10, 2)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id])
+
+  appointmentId String? @unique
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+
+  payments Payment[]
+}
+
+model Payment {
+  id        String        @id @default(uuid())
+  amount    Decimal       @db.Decimal(10, 2)
+  method    PaymentMethod
+  date      DateTime      @default(now())
+  
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id])
+}
+
+model Prescription {
+  id             String @id @default(uuid())
+  medicationName String
+  dosage         String
+  duration       String
+  instructions   String?
+
+  treatmentId String
+  treatment   Treatment @relation(fields: [treatmentId], references: [id])
+}
